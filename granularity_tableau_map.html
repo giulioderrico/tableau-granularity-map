@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Minimum Granularity in Tableau</title>
+<style>
+.highlight{background:#fff3a0 !important;border-color:#f59e0b !important;box-shadow:0 6px 18px rgba(245,158,11,0.18);transition:all .2s ease}
+body{font-family:Arial,Helvetica,sans-serif;background:#f5f6fa;margin:0;padding:30px;color:#1f2933}
+h1{margin-bottom:10px}
+h2{margin-top:40px}
+.container{max-width:1100px;margin:auto}
+.card{background:white;border-radius:12px;padding:18px;margin:12px 0;box-shadow:0 4px 12px rgba(0,0,0,0.08);cursor:pointer}
+.content{display:none;margin-top:10px}
+.code{background:#eef2ff;padding:8px;border-radius:6px;font-family:monospace;margin:6px 0}
+
+/* flowchart */
+.flow{display:flex;flex-direction:column;align-items:center;margin-top:30px}
+.row{display:flex;justify-content:center;gap:40px;margin:10px 0}
+.node{background:white;border:2px solid #6366f1;border-radius:10px;padding:14px 18px;text-align:center;max-width:380px;box-shadow:0 3px 8px rgba(0,0,0,0.08)}
+.decision{border-color:#ef4444}
+.arrow{font-size:20px;margin:6px}
+.loop{font-size:13px;color:#555;margin-top:4px;cursor:pointer;text-decoration:underline}
+.loop-arrow{cursor:pointer;font-size:20px;margin:6px}
+.label{font-size:12px;color:#555;margin-top:-6px}
+
+/* mind map */
+.mind{display:flex;justify-content:center;margin-top:30px}
+.center{background:#6366f1;color:white;border-radius:12px;padding:16px 22px;font-weight:bold}
+.branch{display:flex;flex-direction:column;margin:0 20px}
+.leaf{background:white;border-radius:10px;padding:10px 14px;margin:8px 0;box-shadow:0 3px 8px rgba(0,0,0,0.08)}
+</style>
+<script>
+function toggle(id){
+  const el = document.getElementById(id)
+  el.style.display = el.style.display === 'block' ? 'none' : 'block'
+}
+
+function highlight(id){
+  const target = document.getElementById(id)
+  if(!target) return
+
+  // scroll target into view
+  target.scrollIntoView({behavior:'smooth', block:'center'})
+
+  // remove any previous highlights
+  document.querySelectorAll('.node').forEach(n => n.classList.remove('highlight'))
+
+  // add highlight class
+  target.classList.add('highlight')
+
+  // remove highlight after a short delay
+  setTimeout(() => target.classList.remove('highlight'), 1500)
+}
+</script>
+</head>
+<body>
+<div class="container">
+
+<h1>How to Determine the Minimum Granularity of a Table (Tableau Approach)</h1>
+<p>A visual guide using three perspectives: analytical reasoning, decision flowchart, and mental model.</p>
+
+<h2>1. Reasoning Map</h2>
+
+<div class="card" onclick="toggle('s1')">
+<b>Understand what granularity means</b>
+<div id="s1" class="content">
+<p>To determine granularity you must start with two key questions:</p>
+<div class="code">"What does a single row in this dataset represent?"</div>
+<div class="code">"Which dimension or combination of dimensions uniquely identifies each record?"</div>
+<p>Examples:</p>
+<ul>
+<li>POS Sales → Store + SKU + Day</li>
+<li>Inventory → Store + SKU</li>
+<li>Orders → OrderID + LineID</li>
+</ul>
+</div>
+</div>
+
+<div class="card" onclick="toggle('s2')">
+<b>Uniqueness test in Tableau</b>
+<div id="s2" class="content">
+<p>Procedure:</p>
+<ul>
+<li>Drag candidate dimensions to <b>Rows</b></li>
+<li>Add <b>CNT(Number of Records)</b> to Text</li>
+</ul>
+<div class="code">Filter → CNT(Number of Records) > 1</div>
+<p>If no rows appear, the combination uniquely identifies each record.</p>
+</div>
+</div>
+
+<div class="card" onclick="toggle('s3')">
+<b>Remove redundant dimensions</b>
+<div id="s3" class="content">
+<p>Remove one dimension at a time.</p>
+<p>If uniqueness remains unchanged, that dimension is redundant.</p>
+<div class="code">Store + SKU + Date + Country</div>
+<div class="code">Store + SKU + Date</div>
+<p>Conclusion: Country is derived from Store.</p>
+</div>
+</div>
+
+<div class="card" onclick="toggle('s4')">
+<b>Identify dependencies between dimensions</b>
+<div id="s4" class="content">
+<p>Use <b>COUNTD</b> to check whether one dimension functionally determines another.</p>
+<div class="code">COUNTD(Store)</div>
+<div class="code">COUNTD(Store, Country)</div>
+<p>If the results are equal:</p>
+<div class="code">Store → Country</div>
+<p>Country is therefore derived information and does not add additional granularity.</p>
+</div>
+</div>
+
+<h2>2. Decision Flowchart</h2>
+
+<div class="flow">
+
+<div class="node">Start with all candidate dimensions</div>
+<div class="arrow">↓</div>
+
+<div class="node">Place them in Tableau Rows + CNT(Number of Records)</div>
+<div class="arrow">↓</div>
+
+<div class="node decision" id="decision1">Are there records with CNT > 1 ?</div>
+
+<div class="row">
+
+<div>
+<div class="arrow">↙</div>
+<div class="label">YES</div>
+<div class="node">Add another dimension</div>
+<div class="loop" onclick="highlight('decision1')">↺ Click to highlight and loop back to decision: CNT > 1 ?</div>
+</div>
+
+<div>
+<div class="arrow">↘</div>
+<div class="label">NO</div>
+<div class="node">The combination uniquely identifies records</div>
+<div class="arrow">↓</div>
+
+<div class="node decision" id="decision2">Remove one dimension<br>Does uniqueness remain?</div>
+
+<div class="row">
+
+<div>
+<div class="arrow">↙</div>
+<div class="label">YES</div>
+<div class="node">Redundant dimension<br>Remove it</div>
+  <div class="arrow">↓</div>
+</div>
+
+<div>
+<div class="arrow">↘</div>
+<div class="label">NO</div>
+<div class="node">Required dimension<br>Keep it</div>
+  <div class="arrow">↓</div>
+</div>
+
+</div>
+
+<div class="node decision">All dimensions tested?</div>
+
+<div class="row">
+
+<div>
+<div class="arrow">↙</div>
+<div class="label">YES</div>
+<div class="node">Remaining dimensions = Minimum Granularity</div>
+</div>
+
+<div>
+<div class="arrow">↘</div>
+<div class="label">NO</div>
+<div class="node">Continue testing</div>
+<div class="loop" onclick="highlight('decision2')">↺ Click to highlight and loop back to decision: Does uniqueness remain?</div>
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+<h2>3. Mental Model (Mind Map)</h2>
+
+<div class="mind">
+
+<div class="branch">
+<div class="leaf">Understand what a row represents</div>
+<div class="leaf">Identify candidate dimensions</div>
+</div>
+
+<div class="center">Minimum Granularity</div>
+
+<div class="branch">
+<div class="leaf">Uniqueness test (CNT)</div>
+<div class="leaf">Remove redundant dimensions</div>
+<div class="leaf">Check dependencies (COUNTD)</div>
+<div class="leaf">Independent dimensions</div>
+</div>
+
+</div>
+
+<h2>Signals that granularity is correct</h2>
+<ul>
+<li>CNT(Number of Records) = 1</li>
+<li>Measures aggregate correctly</li>
+<li>Joins do not multiply records</li>
+<li>Metrics remain consistent across views</li>
+</ul>
+
+</div>
+</body>
+</html>
